@@ -6,7 +6,7 @@
 
 ## 运行前提
 
-- Python ≥ 3.11（推荐 3.12）；在仓库根目录安装：`pip install -e ".[dev,etl]"`（`etl` extras 含 `openpyxl`，用于城市年鉴 Excel 清洗）。
+- Python ≥ 3.11（推荐 3.12）；在仓库根目录安装：`pip install -e ".[dev,etl]"`（`etl` extras 含 `openpyxl`、`akshare` 与 `baostock`）。
 - `etl/ashare/` 下的脚本会 `import alphalab`，请先安装本包（或设置 `PYTHONPATH=src`）。
 - 所有脚本只读原始文件、不修改上游数据；输出目录需自行创建/确认空间。输出文件默认都被根 `.gitignore` 忽略。
 
@@ -14,6 +14,12 @@
 
 ```text
 etl/
+├── fetch_free_data.py     一键预设入口（默认 qlib+akshare_financials；--preset free_full 零成本全量）
+├── fetch_qlib_data.py     Qlib 社区日频下载 + 调 etl_qlib.py
+├── fetch_akshare_financials.py  AKShare 季度三大表 + 公告日
+├── fetch_baostock_daily.py      BaoStock 日线 ST/换手/估值 + 季度股本（可断点续拉）
+├── fetch_akshare_etf_pledge.py  AKShare 核心 ETF 日线 + 周度股权质押快照
+├── build_free_bundle.py         纯本地离线适配：ST 涨跌停/PIT/因果市值与质押/dip_compat
 ├── ashare/                A股行情/参考表/估值资金两融/财务/北向（依赖 configs/research.toml）
 │   ├── etl_qlib.py
 │   ├── etl_extra.py
@@ -31,6 +37,24 @@ etl/
     ├── scholar.py, fetch_*.py (共 10 个 .py)
     └── tests/test_scholar.py (+ fixtures/snapshot_sample.jsonl)
 ```
+
+### 0. 零成本全量 A 股（`--preset free_full`，免 Tushare / CSMAR）
+
+| 脚本 | 作用 | 输出（`<data_root>` 下） |
+|---|---|---|
+| `fetch_baostock_daily.py` | 逐股断点续拉 BaoStock 日线 `turn / tradestatus / peTTM / pbMRQ / psTTM / pcfNcfTTM / isST` + 季度 `totalShare / liqaShare`（`query_profit_data`，仅单股季频接口）；`--skip-shares` 可跳过股本；`--dry-run` / `--self-test` 离线 | `raw/baostock/daily/<SYMBOL>.parquet`、`raw/baostock/shares/<SYMBOL>.parquet` |
+| `fetch_akshare_etf_pledge.py` | AKShare 10 只核心 ETF `fund_etf_hist_em` + 周度股权质押比例快照（动态尝试 `stock_gpzy_pledge_ratio_em` / `stock_em_gpzy_pledge_ratio`，改名时明确报错）；默认 `--sleep 0.6`，支持 `--skip-etf` / `--skip-pledge` | `etf_daily/<code>.parquet`、`pledge_raw/YYYY-MM-DD.parquet` |
+| `build_free_bundle.py` | 纯本地（无网络、无需 akshare/baostock）：合并 Qlib `market/` + BaoStock + `financial_ak/` + `pledge_raw/` + `etf_daily/`；财务严格 `effective_ann_date < trade_date`，质押快照 `snapshot_date <= trade_date` 前向填充，`market_cap = close_raw * total_share`（缺股本为 null）；ST 主板 ±5%、非 ST ±10%、科创板(≥2019-07-22)/创业板(≥2020-08-24) ±20%，`limit_source` 为 `derived_with_st`/`derived` | `reference/market_status/YYYY.parquet`（含 `is_st`）、`extra/YYYY.parquet`、`pit_daily/YYYY.parquet`、`dip_compat/{val,pledge}.parquet`、`dip_compat/etf_daily/*.csv` |
+
+```powershell
+python etl\fetch_free_data.py --preset free_full --dry-run   # 5 步：qlib -> akshare_financials -> baostock_daily -> akshare_etf_pledge -> build_free_bundle
+python etl\fetch_free_data.py --preset free_full
+```
+
+- **安全默认**：`build_free_bundle.py` 的 `--out-root` 默认等于 `<data_root>`，但**逐个输出文件检查：已存在即跳过**（不改字节/mtime），只有显式 `--overwrite` 才覆盖；想完全不动既有目录可传 `--out-root data/free_bundle`。
+- **实时进度**：三个脚本均内置中文 `flush=True` 进度行（`i/N`、百分比、已用/预计剩余、阶段）。
+- **诚实边界**：约 15–40 分钟礼貌首跑（季度股本会额外增加请求）；单只股票的两融历史仍有限；退市股覆盖弱于 CSMAR/Tushare；不包含中国期货 CTA；质押为周度快照近似，不等同逐公告 PIT。
+- **离线自测**：`python etl/fetch_baostock_daily.py --self-test`、`python etl/fetch_akshare_etf_pledge.py --self-test`、`python etl/build_free_bundle.py --self-test`，以及 `pytest tests/test_free_bundle.py -v`。
 
 ### 1. `etl/ashare/`（合规层 D：Tushare，用户自备）
 

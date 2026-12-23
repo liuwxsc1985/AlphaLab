@@ -24,6 +24,7 @@ dev = [
 etl = [
     "openpyxl>=3.1",
     "akshare>=1.14",
+    "baostock>=0.8.8",
 ]
 
 [project.scripts]

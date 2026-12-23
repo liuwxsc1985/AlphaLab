@@ -30,6 +30,9 @@ DEFAULT_HOME_REL = Path("AlphaLab") / "scholar"
 DATASET_ORDER: tuple[str, ...] = (
     "qlib",
     "akshare_financials",
+    "baostock_daily",
+    "akshare_etf_pledge",
+    "build_free_bundle",
     "osap",
     "kf_fred",
     "cn_macro",
@@ -54,6 +57,24 @@ DATASETS: dict[str, dict[str, str]] = {
         "auth": "免 Key（需 pip install akshare）",
         "outputs": "<data_root>/financial_ak/{yjbb,balancesheet,income,cashflow}.parquet",
         "description": "默认拉取项：近 5 年 A 股季度三大表 + 业绩报表公告日（自动标注 real/statutory_fallback 防穿越）。",
+    },
+    "baostock_daily": {
+        "script": "etl/fetch_baostock_daily.py",
+        "auth": "免 Key（需 pip install baostock）",
+        "outputs": "<data_root>/raw/baostock/{daily,shares}/<symbol>.parquet",
+        "description": "BaoStock 日线 ST/换手/估值（turn,peTTM,pbMRQ,psTTM,isST）+ 季度股本 totalShare，断点续拉。",
+    },
+    "akshare_etf_pledge": {
+        "script": "etl/fetch_akshare_etf_pledge.py",
+        "auth": "免 Key（需 pip install akshare）",
+        "outputs": "<data_root>/etf_daily/<code>.parquet + <data_root>/pledge_raw/YYYY-MM-DD.parquet",
+        "description": "AKShare 核心 ETF 日线（fund_etf_hist_em）+ 每周股权质押比例快照，断点续拉。",
+    },
+    "build_free_bundle": {
+        "script": "etl/build_free_bundle.py",
+        "auth": "纯本地计算（无网络/无 Key）",
+        "outputs": "<data_root>/{reference/market_status,extra,pit_daily}/YYYY.parquet + dip_compat/{val,pledge}.parquet",
+        "description": "离线拼接免费全量 A 股：ST 涨跌停 ±5/10/20%、严格 PIT 财务、因果市值/质押与 DIP 兼容表。",
     },
     "osap": {
         "script": "etl/scholar/fetch_osap.py",
@@ -120,9 +141,16 @@ DATASETS: dict[str, dict[str, str]] = {
 # Preset membership is defined in task-friendly order; execution order is
 # dependency-sorted by ``_order_datasets`` (OSAP before KF/FRED cross-check,
 # arXiv sync before Semantic Scholar enrichment).
-PRESET_ORDER: tuple[str, ...] = ("default", "qlib", "akshare_financials", "starter", "macro", "factors", "papers", "cn", "all_free")
+PRESET_ORDER: tuple[str, ...] = ("default", "free_full", "qlib", "akshare_financials", "starter", "macro", "factors", "papers", "cn", "all_free")
 PRESETS: dict[str, list[str]] = {
     "default": ["qlib", "akshare_financials"],
+    "free_full": [
+        "qlib",
+        "akshare_financials",
+        "baostock_daily",
+        "akshare_etf_pledge",
+        "build_free_bundle",
+    ],
     "qlib": ["qlib"],
     "akshare_financials": ["akshare_financials"],
     "starter": ["kf_fred", "osap", "cn_macro", "hf_papers"],
@@ -147,6 +175,7 @@ PRESETS: dict[str, list[str]] = {
 }
 PRESET_HELP: dict[str, str] = {
     "default": "默认：只拉 Qlib A 股日频 + AKShare 近 5 年季度财报（免 Key，其他数据源一律不拉）",
+    "free_full": "零成本全量 A 股：Qlib 日频 + AKShare 财报 + BaoStock ST/估值/股本 + AKShare ETF/质押 + 离线拼接（首次约 15-40 分钟，礼貌限速）",
     "qlib": "只拉 Qlib 社区 A 股日频行情（免 Key）",
     "akshare_financials": "只拉 AKShare 近 5 年季度三大表 + 公告日（免 Key，需 akshare）",
     "starter": "可选学术/宏观入门：osap + kf_fred + cn_macro + hf_papers（全部免 Key）",
@@ -270,6 +299,9 @@ def _order_datasets(keys: list[str]) -> list[str]:
     ensure_before("osap", "kf_fred")
     # s2_citations --from papers needs papers.parquet produced by arxiv_recent.
     ensure_before("arxiv_recent", "s2_citations")
+    # build_free_bundle consumes every upstream free A-share feed, so it must run last.
+    for upstream in ("qlib", "akshare_financials", "baostock_daily", "akshare_etf_pledge"):
+        ensure_before(upstream, "build_free_bundle")
     return ordered
 
 
@@ -309,6 +341,24 @@ def _build_plan(key: str, home: Path, selected: set[str]) -> dict[str, Any]:
         notes.append(
             "默认拉取项：AKShare 按季拉近 5 年 A 股三大表 + 业绩报表公告日（输出 <data_root>/financial_ak/，"
             "自动标注 real/statutory_fallback 防止未来函数；需 pip install akshare）。"
+        )
+    elif key == "baostock_daily":
+        commands = [[py, str(script)]]
+        notes.append(
+            "BaoStock 日线 ST/换手/估值 + 季度股本（输出 <data_root>/raw/baostock/，按股票断点续拉；"
+            "首次全市场较慢，约 15-40 分钟礼貌限速；需 pip install baostock 或 pip install -e '.[etl]'）。"
+        )
+    elif key == "akshare_etf_pledge":
+        commands = [[py, str(script)]]
+        notes.append(
+            "AKShare 核心 ETF 日线（<data_root>/etf_daily/）+ 每周股权质押快照（<data_root>/pledge_raw/），"
+            "已完成自动跳过；需 pip install akshare 或 pip install -e '.[etl]'。"
+        )
+    elif key == "build_free_bundle":
+        commands = [[py, str(script)]]
+        notes.append(
+            "纯本地离线拼接（无网络）：生成 ST 涨跌停 ±5/10/20% 的 reference/market_status/、extra/、pit_daily/ "
+            "与 dip_compat/{val,pledge}.parquet；既有文件默认逐文件跳过，显式 --overwrite 才覆盖。"
         )
     elif key == "osap":
         commands = [[py, str(script), "--home", str(home)]]
@@ -413,6 +463,8 @@ def _print_list() -> None:
     print("Examples:")
     print("  python etl/fetch_free_data.py --preset starter --dry-run")
     print("  python etl/fetch_free_data.py --preset starter")
+    print("  python etl/fetch_free_data.py --preset free_full --dry-run")
+    print("  python etl/fetch_free_data.py --preset free_full --continue-on-error")
     print("  python etl/fetch_free_data.py --only osap,kf_fred --home ./scholar")
     print("  python etl/fetch_free_data.py --preset all_free --continue-on-error")
     print()
@@ -529,6 +581,7 @@ def build_parser() -> argparse.ArgumentParser:
             "  python etl/fetch_free_data.py --list\n"
             "  python etl/fetch_free_data.py --preset starter --dry-run\n"
             "  python etl/fetch_free_data.py --preset starter\n"
+            "  python etl/fetch_free_data.py --preset free_full --dry-run\n"
             "  python etl/fetch_free_data.py --only osap,kf_fred --home ./scholar\n"
             "详细数据源入口与合规提醒见 docs/data_sources.md。"
         ),

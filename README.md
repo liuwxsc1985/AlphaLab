@@ -47,11 +47,20 @@ python etl/fetch_free_data.py --dry-run # 先预览命令；查看全部可选�
 
 默认**只拉两样**：① **Qlib 社区 A 股日频行情**（[chenditc/investment_data](https://github.com/chenditc/investment_data)，免 Key，自动转 `<ALPHALAB_DATA_ROOT>/market/` 与 `reference/`）；② **AKShare 近 5 年季度三大财报 + 公告日**（[fetch_akshare_financials.py](etl/fetch_akshare_financials.py) → `<ALPHALAB_DATA_ROOT>/financial_ak/`，缺失公告日自动按法定最晚披露日兜底防穿越，需 `pip install akshare`）。**默认不拉 OSAP、Kenneth French、FRED、论文或宏观数据**；需要时再显式加 `--preset starter` / `papers` / `cn`。
 
+需要**零成本全量 A 股**（ST/涨跌停 ±5/10/20%、严格 PIT、因果市值/质押、核心 ETF 与 DIP 兼容表）时运行：
+
+```bash
+python etl/fetch_free_data.py --preset free_full --dry-run   # 预览：qlib -> akshare_financials -> baostock_daily -> akshare_etf_pledge -> build_free_bundle
+python etl/fetch_free_data.py --preset free_full             # 首次礼貌限速约 15-40 分钟；已有输出逐文件跳过，--overwrite 才覆盖
+```
+
+诚实边界：单只股票的两融历史仍有限、退市股覆盖弱于 CSMAR/Tushare、首次约 15–40 分钟、不含中国期货 CTA；详见 [docs/data_sources.md](docs/data_sources.md)。
+
 | 类型 | 官方入口与获取方式 | AlphaLab 脚本 |
 |---|---|---|
 | 免 Key 免费学术/宏观 | [Kenneth French](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)、[FRED](https://fred.stlouisfed.org/)、[OSAP](https://www.openassetpricing.com/)、[arXiv](https://arxiv.org/)、[HF Daily Papers](https://huggingface.co/papers)、[DBLP SPARQL](https://sparql.dblp.org/)、[Europe PMC](https://europepmc.org/) | [fetch_free_data.py](etl/fetch_free_data.py)（`--preset starter/papers/cn/...`）封装 [fetch_kf_fred.py](etl/scholar/fetch_kf_fred.py)、[fetch_osap.py](etl/scholar/fetch_osap.py)、[fetch_cn_macro.py](etl/scholar/fetch_cn_macro.py)、[fetch_cn_events.py](etl/scholar/fetch_cn_events.py)、[fetch_hf_papers.py](etl/scholar/fetch_hf_papers.py)、[fetch_nber_repec.py](etl/scholar/fetch_nber_repec.py)、[fetch_cross_bio_dblp.py](etl/scholar/fetch_cross_bio_dblp.py) 与 [scholar.py](etl/scholar/scholar.py) |
 | 免费注册 / API Key | [OpenAlex](https://openalex.org/)（`OPENALEX_API_KEY`）、[Semantic Scholar](https://www.semanticscholar.org/product/api)（`S2_API_KEY`）、[Tushare](https://tushare.pro/)、[Kaggle arXiv CC0 快照](https://www.kaggle.com/datasets/Cornell-University/arxiv) | [fetch_top_finance.py](etl/scholar/fetch_top_finance.py)、[fetch_s2_citations.py](etl/scholar/fetch_s2_citations.py)；Tushare 数据按 [etl/README.md](etl/README.md) 接入 |
-| A 股常用入口 | [Qlib](https://github.com/microsoft/qlib)（**默认拉取** [chenditc/investment_data](https://github.com/chenditc/investment_data) 日频）、[AKShare](https://akshare.akfamily.xyz/)（**默认拉取**近 5 年季度三大表 + 公告日）、[Tushare](https://tushare.pro/)（长周期严格 PIT/估值/北向/涨跌停）；可选 [BaoStock](http://baostock.com/) | [fetch_qlib_data.py](etl/fetch_qlib_data.py)、[fetch_akshare_financials.py](etl/fetch_akshare_financials.py)、[etl/ashare/etl_qlib.py](etl/ashare/etl_qlib.py) 与 [schemas/ashare_core.md](schemas/ashare_core.md) |
+| A 股常用入口 | [Qlib](https://github.com/microsoft/qlib)（**默认拉取** [chenditc/investment_data](https://github.com/chenditc/investment_data) 日频）、[AKShare](https://akshare.akfamily.xyz/)（**默认拉取**近 5 年季度三大表 + 公告日）、[Tushare](https://tushare.pro/)（长周期严格 PIT/估值/北向/涨跌停）；[BaoStock](http://baostock.com/)（`--preset free_full` 拉 ST/换手/估值/股本） | [fetch_qlib_data.py](etl/fetch_qlib_data.py)、[fetch_akshare_financials.py](etl/fetch_akshare_financials.py)、[fetch_baostock_daily.py](etl/fetch_baostock_daily.py)、[fetch_akshare_etf_pledge.py](etl/fetch_akshare_etf_pledge.py)、[build_free_bundle.py](etl/build_free_bundle.py)、[etl/ashare/etl_qlib.py](etl/ashare/etl_qlib.py) 与 [schemas/ashare_core.md](schemas/ashare_core.md) |
 | 商业 / 机构授权 | [CSMAR 国泰安](https://data.csmar.com/)、合规期货日线、中国城市统计年鉴（均需自备合法授权原始数据） | [etl/csmar_financials/clean_pipeline.py](etl/csmar_financials/clean_pipeline.py)、[etl/futures/clean_futures_pipeline.py](etl/futures/clean_futures_pipeline.py)、[etl/city_yearbook/clean_city_pipeline.py](etl/city_yearbook/clean_city_pipeline.py) |
 
 完整的数据源入口、注册/API Key 步骤、各来源限制与合规提醒、「你有哪些数据 → 能用哪些功能/策略」对照见 **[docs/data_sources.md](docs/data_sources.md)**；数据表结构与合规分层见 **[schemas/README.md](schemas/README.md)**。自有/授权数据可复制 `configs/research.local.example.toml` → `configs/research.local.toml`，或设置 `ALPHALAB_DATA_ROOT` / `ALPHALAB_RESULTS_DIR`（详见 [etl/README.md](etl/README.md)）。
@@ -63,7 +72,7 @@ python etl/fetch_free_data.py --dry-run # 先预览命令；查看全部可选�
 | [AGENTS.md](AGENTS.md) | WorkBuddy / Codex 等智能体的一句话自主执行入口（环境检查、免费数据、因子挖掘/回测、硬性规则） |
 | `src/alphalab/` | 核心包：防泄露表达式引擎、PIT/面板、撮合与成本、策略引擎、Gacha V2、零额外依赖 MCP stdio 服务 `mcp_server.py`（`alphalab-mcp`）、本地 Web 控制台 |
 | `configs/` | 研究配置 `research.toml`、成本表 `costs.toml`、声明式策略 `strategies/plan1b.toml` / `plan1b_r22.toml`、本地路径模板 `research.local.example.toml` |
-| `etl/` | ETL 清洗/入库脚本（A 股行情、CSMAR 财务、期货、城市年鉴、Scholar 文献元数据）与小白一键拉取免费数据的 [fetch_free_data.py](etl/fetch_free_data.py)；**不含任何数据文件** |
+| `etl/` | ETL 清洗/入库脚本（A 股行情、CSMAR 财务、期货、城市年鉴、Scholar 文献元数据）、零成本全量包（BaoStock + AKShare ETF/质押 + 离线 `build_free_bundle.py`）与小白一键拉取免费数据的 [fetch_free_data.py](etl/fetch_free_data.py)；**不含任何数据文件** |
 | `schemas/` | 数据表结构与合规分层说明（[schemas/README.md](schemas/README.md)） |
 | `examples/strategies/` | 四资产风险平价及其他 A 股策略的示例代码、回测记录与数据需求（[examples/strategies/README.md](examples/strategies/README.md)） |
 | `examples/gacha_demo/` | 零数据、零 API Key 的 Gacha V2 合成数据演示 |

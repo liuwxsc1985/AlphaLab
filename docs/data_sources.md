@@ -15,6 +15,25 @@ AlphaLab 仓库与 wheel **不包含任何数据文件**，只提供获取/清�
 
 **默认不拉 OSAP、Kenneth French、FRED、论文或宏观数据**。
 
+### 零成本全量 A 股：`--preset free_full`（免 Tushare / CSMAR）
+
+想要跑通微盘 / 全 A 股 + ETF 策略（含 `DIP V10-R2 S2` / `V10-R5 S5` 的近似复现）时，显式运行：
+
+```bash
+python etl/fetch_free_data.py --preset free_full --dry-run   # 先预览 5 步依赖顺序
+python etl/fetch_free_data.py --preset free_full             # 首次礼貌限速约 15-40 分钟
+```
+
+预设按依赖顺序执行 5 项：`qlib` → `akshare_financials` → `baostock_daily` → `akshare_etf_pledge` → `build_free_bundle`。
+
+1. `etl/fetch_qlib_data.py`：Qlib 日频行情 → `<ALPHALAB_DATA_ROOT>/market/`、`reference/`；
+2. `etl/fetch_akshare_financials.py`：近 5 年季度三大表 + 公告日 → `<ALPHALAB_DATA_ROOT>/financial_ak/`；
+3. `etl/fetch_baostock_daily.py`：逐股断点续拉 BaoStock 日线 `turn / peTTM / pbMRQ / psTTM / pcfNcfTTM / isST` 与季度股本 `totalShare` → `raw/baostock/`（支持 `--skip-shares` 更快，`--only-symbols` 调试）；
+4. `etl/fetch_akshare_etf_pledge.py`：10 只核心 ETF（`fund_etf_hist_em`）→ `etf_daily/`，以及每周股权质押比例快照（动态尝试 `stock_gpzy_pledge_ratio_em` / `stock_em_gpzy_pledge_ratio`）→ `pledge_raw/`；
+5. `etl/build_free_bundle.py`：纯本地离线适配（无网络），生成带 `is_st` 与 `±5% / ±10% / ±20%` 舍入涨跌停的 `reference/market_status/YYYY.parquet`、`extra/YYYY.parquet`、`pit_daily/YYYY.parquet`（严格 `effective_ann_date < trade_date`）、因果市值 `market_cap = close_raw * total_share`（缺股本保持 null）与周度→日度 `ffill` 质押，以及 `dip_compat/{val,pledge}.parquet`、`dip_compat/etf_daily/*.csv` 兼容输出。既有输出默认逐文件跳过，只有显式 `--overwrite` 才覆盖；也可用 `--out-root <dir>` 另写目录。
+
+**诚实边界（务必知悉）**：① 单只股票的两融（融资融券）历史仍有限，免费包不提供完整 `mg_*` 两融明细；② 退市股覆盖弱于 CSMAR / Tushare（BaoStock 与 Qlib 社区快照对长期退市样本覆盖不完整）；③ 首次全量运行受礼貌限速影响约 15–40 分钟，开启季度股本抓取会更久（可加 `--skip-shares`，此时 `market_cap` 可能为空）；④ **不含中国期货 CTA**，`01_best_sharpe_4leg_rp` 的 CTA 腿仍需自备合规期货数据；⑤ 质押比例为东方财富周度快照（%），`dip_compat` 为研究兼容近似，不等同商业库逐公告 PIT。
+
 ### Windows（PowerShell）
 
 ```powershell
@@ -47,7 +66,7 @@ python etl/fetch_free_data.py --preset starter
 | 选项 | 作用 |
 |---|---|
 | `--list` | 打印数据源总表（key、所属预设、是否免 Key、对应脚本、近似输出表、说明） |
-| `--preset {default,qlib,akshare_financials,starter,macro,factors,papers,cn,all_free}` | 不传参数默认 `default`（只拉 Qlib + AKShare 财报）；也可显式选其他预设或用 `--only key1,key2` |
+| `--preset {default,free_full,qlib,akshare_financials,starter,macro,factors,papers,cn,all_free}` | 不传参数默认 `default`（只拉 Qlib + AKShare 财报）；`free_full` 为 5 步零成本全量 A 股；也可显式选其他预设或用 `--only key1,key2` |
 | `--home <DIR>` | 指定 Scholar 根目录（默认 `$ALPHALAB_SCHOLAR_HOME` 或 `~/AlphaLab/scholar`） |
 | `--dry-run` | 只打印将执行的真实命令，**不联网、不写文件** |
 | `--continue-on-error` | 某个来源失败/限流时继续抓其余来源；结尾打印汇总表，只要有失败就非零退出 |
@@ -56,6 +75,7 @@ python etl/fetch_free_data.py --preset starter
 
 | 预设 | 包含数据源 | 适合谁 |
 |---|---|---|
+| `free_full` | `qlib` + `akshare_financials` + `baostock_daily` + `akshare_etf_pledge` + `build_free_bundle` | 零成本全量 A 股（ST/涨跌停、PIT 财务、因果市值/质押、核心 ETF、DIP 兼容表）；首次约 15–40 分钟，无完整两融历史/无期货 CTA |
 | `starter` | `osap` + `kf_fred` + `cn_macro` + `hf_papers` | 第一次上手：因子异象、宏观、最新论文都有一点，全部免 Key |
 | `macro` | `kf_fred` + `cn_macro` | 宏观/资产配置研究 |
 | `factors` | `osap` + `kf_fred` | 因子/异象研究 |
@@ -128,7 +148,7 @@ python etl/fetch_free_data.py --only osap,kf_fred --home ./scholar --continue-on
 ### 3.4 Qlib / AKShare / BaoStock（可选开源底座与备选入口）
 
 - **Qlib**（<https://github.com/microsoft/qlib>）：微软开源量化平台，`etl/ashare/etl_qlib.py` 直接读取标准 Qlib `qlib_bin` 日频目录（含 `calendars/`、`instruments/`、`features/`）；请自行通过官方/合规方式准备或转换，并在 `configs/research.local.toml` 中配置 `qlib_bin` 路径（详见 [etl/README.md](../etl/README.md)）。
-- **AKShare / BaoStock**：AKShare（<https://akshare.akfamily.xyz/>）与 BaoStock（<http://baostock.com/>）是可选的开源/零成本 A 股数据入口，供预算有限的学习者了解；**AlphaLab 当前核心 ETL 适配的是 Qlib / Tushare Schema**，如需接入请自行转换字段并对照 [schemas/ashare_core.md](../schemas/ashare_core.md)。
+- **AKShare / BaoStock**：AKShare（<https://akshare.akfamily.xyz/>）与 BaoStock（<http://baostock.com/>）是可选的开源/零成本 A 股数据入口；`--preset free_full` 已内置 `etl/fetch_baostock_daily.py`、`etl/fetch_akshare_etf_pledge.py` 与纯本地 `etl/build_free_bundle.py` 适配到 Qlib / Tushare Schema（详见第 1 节及 [etl/README.md](../etl/README.md)）；缺口（完整两融历史、长期退市股、期货 CTA）仍需合规商业数据或自备数据。
 
 ### 3.5 Kaggle arXiv 全量元数据快照（免费注册，CC0）
 

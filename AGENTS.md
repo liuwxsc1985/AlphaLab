@@ -17,6 +17,7 @@ AlphaLab 是面向 A 股日频研究的轻量量化框架：**防未来函数（
   1. **Qlib 社区 A 股日频行情**（`etl/fetch_qlib_data.py` → `<ALPHALAB_DATA_ROOT>/market/` 与 `reference/`）；
   2. **AKShare 近 5 年季度三大财报 + 公告日**（`etl/fetch_akshare_financials.py` → `<ALPHALAB_DATA_ROOT>/financial_ak/`，优先用 `stock_yjbb_em` 公告日、缺失时用法定最晚披露日兜底并标 `ann_date_source` 防穿越；需 `pip install -e ".[etl]"`）。
 - **进度播报（必须遵守）**：Qlib 压缩包较大、AKShare 按季拉取需要几分钟。若放到后台运行，**不要静默干等**——定期读取 stdout 日志，主动用简洁中文向用户汇报当前阶段与实时进度（已下载 MB / 总大小 / 百分比 / 速度 / 预计剩余时间；解压文件数；转 Parquet 阶段；AKShare 第几季/总季数）。两个脚本均已内置 `flush=True` 进度行。
+- **零成本全量 A 股（可选，需用户明确要跑微盘 / 全 A 股 + ETF 或 DIP 近似）**：`python etl/fetch_free_data.py --preset free_full --dry-run` 预览，按依赖顺序执行 `qlib` → `akshare_financials` → `baostock_daily`（ST/换手/估值/季度股本）→ `akshare_etf_pledge`（核心 ETF + 周度质押）→ `build_free_bundle`（纯本地：ST ±5/10/20% 涨跌停、严格 PIT、因果市值/质押、`dip_compat/{val,pledge}.parquet`）。已有输出默认逐文件跳过，只有 `--overwrite` 才覆盖；三个新脚本均有中文 `flush=True` 进度和 `--dry-run` / `--self-test`。诚实边界：首次约 15–40 分钟礼貌限速、单只两融历史仍有限、退市股覆盖弱于 CSMAR/Tushare、不含期货 CTA。
 - **默认不拉 OSAP、Kenneth French、FRED、论文或宏观数据**，除非用户明确要求再运行 `--list` / `--preset starter` / `--preset papers` / `--preset cn`（完整清单见 [docs/data_sources.md](docs/data_sources.md)）。
 - **边界说明**：Qlib 日频 + AKShare 免费财报已足够小白零成本跑量价/近期财报因子校验、Gacha 挖掘与基础回测；做 10 年+ 长周期严肃回测（精确 ST/涨跌停、资金流、两融、历史更正多版本 PIT）时，再提示用户按 [etl/README.md](etl/README.md) 自备合规 Tushare / CSMAR 数据。
 
