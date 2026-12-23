@@ -1,0 +1,23 @@
+# Copy this file to configs/research.local.toml and adjust to your machine.
+# configs/research.local.toml is git-ignored and deep-merged over configs/research.toml.
+# Prefer relative paths or environment overrides:
+#   ALPHALAB_DATA_ROOT, ALPHALAB_RESULTS_DIR, ALPHALAB_CONFIG
+# Example absolute paths (replace <YOUR_DATA_ROOT>):
+#   <YOUR_DATA_ROOT>/AlphaLab/data
+#   <YOUR_DATA_ROOT>/AlphaLab/results
+
+[paths]
+data_root = "<YOUR_DATA_ROOT>/AlphaLab/data"
+factors_dir = "<YOUR_DATA_ROOT>/AlphaLab/factors"
+results_dir = "<YOUR_DATA_ROOT>/AlphaLab/results"
+signals_dir = "<YOUR_DATA_ROOT>/AlphaLab/signals"
+cache_dir = "<YOUR_DATA_ROOT>/AlphaLab/cache"
+tmp_dir = "<YOUR_DATA_ROOT>/AlphaLab/tmp"
+
+[sources]
+qlib_bin = "<YOUR_DATA_ROOT>/AlphaLab/data/qlib_bin"
+tushare_cache = "<YOUR_DATA_ROOT>/AlphaLab/data/tushare_cache"
+quantaalpha_factors = "<YOUR_DATA_ROOT>/AlphaLab/factors/all_factors_library.json"
+stk_limit_dir = "stk_limit"
+daily_basic_dir = "daily_basic"
+stock_basic_file = "stock_basic.parquet"

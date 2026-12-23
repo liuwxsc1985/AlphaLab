@@ -1,0 +1,74 @@
+# AlphaLab Declarative Strategy Spec: Plan 1B (Pure Securities / ETF All-Weather)
+name = "plan1b"
+description = "Pure securities/ETF all-weather: 45% AL_PIT_QVal (Beta15+JT12+SW1_Cap_5+CVAR) + 35% 10Y Bond ETF + 10% Gold ETF + 10% Commodity ETF"
+
+[universe]
+pool = "PIT_1800"
+top_mv_n = 1800
+min_list_days = 120
+exclude_st_5pct = true
+
+[stock_core]
+# Equal-weight cross-sectional percentile rank factors (prefix '-' reverses sign)
+factors = ["roe_dt", "ocf_to_debt", "ep_ttm", "dv_ttm", "-turnover_20d"]
+min_valid_factors = 3
+# Landmine vetoes applied inside eligible pool: "<name>:<top_frac>"
+vetoes = ["beta120:0.15", "amt_cv60:0.12"]
+top_k = 15
+sw1_cap = 5
+n_tranches = 4
+step_days = 5
+slippage_bps = 10.0
+
+[outer_overlay]
+# V13.4-Lite simplified CVAR tail-loss equity scaling
+cvar_window = 45
+cvar_target_vol = 0.14
+cvar_tail_k = 2
+cvar_floor = 0.50
+equity_weight = 0.45
+park_symbol = "511260.SH"
+
+[[etf_sleeve]]
+symbol = "511260.SH"
+name = "十年国债ETF"
+role = "BOND_10Y"
+weight = 0.35
+
+[[etf_sleeve]]
+symbol = "518880.SH"
+name = "黄金ETF"
+role = "GOLD"
+weight = 0.10
+
+[[etf_sleeve]]
+symbol = "159985.SZ"
+name = "豆粕ETF"
+role = "COMM_LONG"
+weight = 0.033333
+
+[[etf_sleeve]]
+symbol = "159980.SZ"
+name = "有色ETF"
+role = "COMM_LONG"
+weight = 0.033333
+
+[[etf_sleeve]]
+symbol = "159981.SZ"
+name = "能化ETF"
+role = "COMM_LONG"
+weight = 0.033334
+
+[backtest]
+start_year = 2009
+end_year = 2026
+eval_start = "2010-01-04"
+eval_end = "2026-12-05"
+n_phases = 5
+rf_ann = 0.02
+
+[paper]
+start_date = "2026-11-16"
+warmup_months = 6
+initial_cash = 300000.0
+output_subdir = "plan1b_paper"

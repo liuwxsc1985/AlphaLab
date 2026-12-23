@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlphaLab · 量化投研与模拟盘管理端</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">α</div>
+        <div class="brand-text">
+          <div class="brand-title">AlphaLab <span class="brand-badge">QUANT</span></div>
+          <div class="brand-sub">轻量防泄露量化工作台</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu" id="nav-menu">
+        <button class="nav-item active" data-view="paper">
+          <span class="nav-icon">📈</span>
+          <span>模拟盘与信号</span>
+        </button>
+        <button class="nav-item" data-view="factors">
+          <span class="nav-icon">⛏️</span>
+          <span>因子与挖掘</span>
+        </button>
+        <button class="nav-item" data-view="strategies">
+          <span class="nav-icon">🧩</span>
+          <span>策略中心</span>
+        </button>
+        <button class="nav-item" data-view="ops">
+          <span class="nav-icon">⚙️</span>
+          <span>数据与任务</span>
+        </button>
+        <button class="nav-item" data-view="reports">
+          <span class="nav-icon">📄</span>
+          <span>报告中心</span>
+        </button>
+      </nav>
+
+      <div class="health-card" id="sidebar-health">
+        <div class="health-head">
+          <span class="health-title">系统健康水位</span>
+          <span class="dot dot-ok" id="health-dot"></span>
+        </div>
+        <div class="health-row">
+          <span>Web RSS</span>
+          <strong class="mono" id="health-rss">-- MB</strong>
+        </div>
+        <div class="health-row">
+          <span>D 盘剩余</span>
+          <strong class="mono" id="health-disk">-- GB</strong>
+        </div>
+        <div class="health-row">
+          <span>重算引擎</span>
+          <strong id="health-engine" class="pill pill-green">空闲</strong>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-area">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="view-title">Plan 1B 全天候模拟盘</h1>
+          <span class="pill pill-green" id="pit-badge">PIT 0 违规</span>
+          <span class="topbar-meta" id="topbar-meta">数据截至 --</span>
+        </div>
+        <div class="topbar-actions" id="topbar-actions">
+          <button class="btn btn-secondary" id="btn-refresh">刷新数据</button>
+          <button class="btn btn-primary" id="btn-run-paper">更新模拟盘</button>
+        </div>
+      </header>
+
+      <!-- Active Job Banner (hidden when idle) -->
+      <div class="active-job-bar hidden" id="active-job-bar">
+        <div class="active-job-info">
+          <span class="spinner"></span>
+          <strong id="active-job-title">任务运行中...</strong>
+          <span class="mono muted" id="active-job-meta"></span>
+        </div>
+        <div class="active-job-actions">
+          <button class="btn btn-sm btn-secondary" id="btn-view-active-log">查看实时日志</button>
+          <button class="btn btn-sm btn-danger" id="btn-cancel-active-job">终止任务</button>
+        </div>
+      </div>
+
+      <!-- View 1: Paper Trading & Signals -->
+      <section class="view-section active" id="view-paper">
+        <div class="kpi-grid" id="paper-kpis">
+          <div class="kpi-card">
+            <div class="kpi-label">组合净值 (Plan 1B)</div>
+            <div class="kpi-val mono" id="kpi-plan-nav">--</div>
+            <div class="kpi-sub" id="kpi-plan-ret">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">股票核超额沪深300</div>
+            <div class="kpi-val mono" id="kpi-ex-hs300">--</div>
+            <div class="kpi-sub" id="kpi-eq-mdd">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">CVAR 仓位系数</div>
+            <div class="kpi-val mono" id="kpi-cvar">--</div>
+            <div class="kpi-sub" id="kpi-weq">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">最新持仓 / 行业上限</div>
+            <div class="kpi-val mono" id="kpi-holdings">--</div>
+            <div class="kpi-sub" id="kpi-sw1">--</div>
+          </div>
+        </div>
+
+        <div class="split-grid-65-35">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">NAV 净值曲线对比（基准：沪深300）</h2>
+                <div class="card-sub" id="nav-chart-range">--</div>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-item"><i class="swatch swatch-eq"></i>股票核</span>
+                <span class="legend-item"><i class="swatch swatch-plan"></i>Plan 1B 组合</span>
+                <span class="legend-item"><i class="swatch swatch-hs"></i>沪深300</span>
+              </div>
+            </div>
+            <div class="chart-box" id="nav-chart-box"></div>
+            <div class="exposure-row">
+              <span>当前权益仓位敞口 (w_equity)</span>
+              <div class="exposure-track"><div class="exposure-fill" id="exposure-fill"></div></div>
+              <strong class="mono" id="exposure-val">--%</strong>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">股票核行业分布 (SW1_Cap ≤ 5)</h2>
+                <div class="card-sub">按最新目标持仓统计</div>
+              </div>
+            </div>
+            <div class="ind-bars" id="industry-bars"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">最新目标持仓（100股整手下单表）</h2>
+              <div class="card-sub" id="holdings-sub">--</div>
+            </div>
+            <div class="card-actions">
+              <button class="btn btn-sm btn-secondary" id="btn-export-csv">导出 CSV</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="holdings-table">
+              <thead>
+                <tr>
+                  <th>代码</th>
+                  <th>名称</th>
+                  <th>类型</th>
+                  <th>行业 / 角色</th>
+                  <th class="num">目标权重</th>
+                  <th class="num">目标金额 (¥)</th>
+                  <th class="num">参考收盘价</th>
+                  <th class="num">预估股数 (100股)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">错峰调仓流水（Tranche 0–3）</h2>
+              <div class="card-sub">严格 T+1 开盘撮合，涨跌停拦截自动高亮</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="rebalance-table">
+              <thead>
+                <tr>
+                  <th>执行日</th>
+                  <th>信号日</th>
+                  <th>批次</th>
+                  <th class="num">卖/买/拦截</th>
+                  <th>卖出标的</th>
+                  <th>买入标的</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 2: Factors & Auto-Mining -->
+      <section class="view-section" id="view-factors">
+        <div class="anti-leak-banner">
+          <span class="lock-icon">🔒</span>
+          <strong>防泄露隔离已启用：</strong>
+          <span>挖掘与筛选严格锁定搜索区 <code>T_search (2016–2023)</code> / <code>M</code>，盲区 <code>P (2010–2015)</code> 与 <code>V_hold (2024–2026)</code> 物理封锁，严禁泄露。</span>
+        </div>
+
+        <div class="split-grid-32-68">
+          <!-- Left: Mining Control + Live SSE -->
+          <div class="stack-col">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">自动挖掘控制台</h2>
+                  <div class="card-sub">调用本地 alphalab mine 子进程</div>
+                </div>
+              </div>
+              <form class="form-grid" id="mine-form">
+                <label class="field span-2">
+                  <span>模型标识 (OpenCode Go)</span>
+                  <input type="text" id="mine-model" value="opencode-go/ds41f-1214" />
+                </label>
+                <label class="field">
+                  <span>轮次 (rounds)</span>
+                  <input type="number" id="mine-rounds" value="3" min="1" max="50" />
+                </label>
+                <label class="field">
+                  <span>每轮批次 (batch)</span>
+                  <input type="number" id="mine-batch" value="6" min="1" max="20" />
+                </label>
+                <label class="field">
+                  <span>主周期 (horizon)</span>
+                  <select id="mine-horizon">
+                    <option value="1">H = 1 日</option>
+                    <option value="5" selected>H = 5 日 (周频)</option>
+                    <option value="20">H = 20 日 (月频)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>线程并发 (workers)</span>
+                  <input type="number" id="mine-workers" value="4" min="1" max="8" />
+                </label>
+                <label class="field span-2">
+                  <span>研究主题提示（可选 focus）</span>
+                  <input type="text" id="mine-focus" placeholder="例如：低换手量价背离或高质量防雷" />
+                </label>
+                <label class="checkbox-row span-2">
+                  <input type="checkbox" id="mine-v2" />
+                  <span>启用 V2 扩展字段（PIT 财务 / 估值 / 资金流 / 北向）</span>
+                </label>
+                <div class="form-actions span-2">
+                  <button type="submit" class="btn btn-primary" style="flex:1">启动自动挖掘</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">实时日志流 (SSE)</h2>
+                  <div class="card-sub" id="mine-log-sub">等待任务输出</div>
+                </div>
+                <span class="pill pill-gray" id="sse-status">待机</span>
+              </div>
+              <pre class="log-terminal" id="mine-log-terminal">尚无运行中的挖掘任务。点击上方「启动自动挖掘」或在「数据与任务」页查看历史日志。</pre>
+            </div>
+          </div>
+
+          <!-- Right: Gate Funnel + Factor Library with Chinese Description -->
+          <div class="stack-col">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">多级过滤闸门概览 (Gate Funnel)</h2>
+                  <div class="card-sub">来自 registry.db 历史挖掘日志统计</div>
+                </div>
+              </div>
+              <div class="funnel-grid" id="mining-funnel"></div>
+              <div class="reason-chips" id="mining-reasons"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head wrap-head">
+                <div class="tab-pills" id="factor-reg-tabs">
+                  <button class="tab-pill active" data-reg="mined">自动挖掘库 (<span id="cnt-mined">0</span>)</button>
+                  <button class="tab-pill" data-reg="audit_219">219 因子审计库 (<span id="cnt-audit">0</span>)</button>
+                </div>
+                <div class="filter-bar">
+                  <input type="search" id="factor-search" class="search-input" placeholder="搜索因子名 / 中文介绍 / 表达式..." />
+                  <select id="factor-status" class="select-sm">
+                    <option value="all">全部状态</option>
+                    <option value="passed">仅通过</option>
+                    <option value="rejected">仅淘汰</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="table-wrap">
+                <table class="data-table" id="factors-table">
+                  <thead>
+                    <tr>
+                      <th style="min-width:170px">因子名</th>
+                      <th style="min-width:250px">中文因子介绍</th>
+                      <th class="num">RankIC</th>
+                      <th class="num">NW-t</th>
+                      <th class="num">同号年份</th>
+                      <th class="num">单调性</th>
+                      <th class="num">最大|ρ|</th>
+                      <th>状态</th>
+                      <th>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 3: Declarative Strategies -->
+      <section class="view-section" id="view-strategies">
+        <div class="split-grid-32-68">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">声明式策略配置</h2>
+                <div class="card-sub">configs/strategies/*.toml</div>
+              </div>
+              <button class="btn btn-sm btn-secondary" id="btn-new-strategy">+ 新建</button>
+            </div>
+            <div class="list-stack" id="strategy-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="strategy-editor-title">选择左侧策略查看或编辑</h2>
+                <div class="card-sub" id="strategy-editor-path">--</div>
+              </div>
+              <div class="card-actions">
+                <button class="btn btn-sm btn-secondary" id="btn-save-strategy">保存 TOML</button>
+                <button class="btn btn-sm btn-primary" id="btn-run-strategy">运行 5 相位回测</button>
+              </div>
+            </div>
+            <textarea class="code-editor" id="strategy-toml-editor" spellcheck="false" placeholder="选择策略后加载 TOML 内容..."></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 4: Data & Jobs -->
+      <section class="view-section" id="view-ops">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">PIT 日频财务存储</div>
+            <div class="kpi-val mono" id="ops-pit-range">--</div>
+            <div class="kpi-sub" id="ops-pit-meta">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">行情 Parquet 分区</div>
+            <div class="kpi-val mono" id="ops-mkt-cnt">--</div>
+            <div class="kpi-sub" id="ops-load-end">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">内存守卫阈值</div>
+            <div class="kpi-val mono" id="ops-mem-guard">--</div>
+            <div class="kpi-sub" id="ops-web-rss">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">快捷数据管道</div>
+            <div class="ops-quick-btns">
+              <button class="btn btn-sm btn-primary" id="btn-run-pit">运行 pit-build</button>
+              <button class="btn btn-sm btn-secondary" id="btn-run-disk">磁盘检查</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="split-grid-65-35">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">任务执行队列 (web_jobs.db)</h2>
+                <div class="card-sub">单重算互斥锁保护，点击行查看完整日志</div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="jobs-table">
+                <thead>
+                  <tr>
+                    <th>任务</th>
+                    <th>状态</th>
+                    <th>开始时间</th>
+                    <th class="num">耗时</th>
+                    <th class="num">峰值 RSS</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">任务日志详情</h2>
+                <div class="card-sub" id="ops-log-title">选择左侧任务</div>
+              </div>
+            </div>
+            <pre class="log-terminal tall" id="ops-log-terminal">点击左侧任务查看日志输出...</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 5: Reports -->
+      <section class="view-section" id="view-reports">
+        <div class="split-grid-32-68">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">研究报告归档</h2>
+                <div class="card-sub">results/reports/*.md</div>
+              </div>
+            </div>
+            <input type="search" id="report-search" class="search-input full-width" placeholder="搜索报告文件名..." />
+            <div class="list-stack mt-10" id="report-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="report-title">选择左侧报告阅读</h2>
+                <div class="card-sub" id="report-meta">--</div>
+              </div>
+            </div>
+            <article class="md-body" id="report-body">
+              <p class="muted">请从左侧列表选择一份 Markdown 研究报告。</p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Factor Detail & Chinese Description Edit Modal -->
+  <div class="modal-backdrop hidden" id="factor-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="modal-factor-name">--</h3>
+          <span class="mono muted" id="modal-factor-id">--</span>
+        </div>
+        <button class="btn-icon" id="modal-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>中文因子介绍（支持自定义保存）</span>
+          <input type="text" id="modal-zh-desc" />
+        </label>
+        <div class="field">
+          <span>因子表达式 (AST)</span>
+          <pre class="code-box" id="modal-expr"></pre>
+        </div>
+        <div class="field" id="modal-hyp-wrap">
+          <span>原始研究假设</span>
+          <p class="hyp-text" id="modal-hyp"></p>
+        </div>
+        <div class="field" id="modal-reason-wrap">
+          <span>闸门评估说明</span>
+          <p class="mono muted" id="modal-reason"></p>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" id="modal-cancel">关闭</button>
+        <button class="btn btn-primary" id="modal-save-note">保存中文介绍</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

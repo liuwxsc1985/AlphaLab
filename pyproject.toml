@@ -1,0 +1,56 @@
+[project]
+name = "alphalab"
+version = "0.1.0"
+description = "A-share daily quantitative research framework with anti-leakage evaluation and a domain-agnostic Gacha V2 factor engine"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.0",
+    "polars>=1.0",
+    "bottleneck>=1.3",
+    "scipy>=1.11",
+    "pyarrow>=14.0",
+    "duckdb>=1.0",
+    "numba>=0.58",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+etl = [
+    "openpyxl>=3.1",
+]
+
+[project.scripts]
+alphalab = "alphalab.cli:main"
+alphalab-mcp = "alphalab.mcp_server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/alphalab"]
+
+# Bundle tiny docs/assets into wheels so `uvx --from git+... alphalab-mcp` works without a repo checkout.
+# No data files are bundled; only Markdown docs, AGENTS.md, strategy TOMLs and the ETL README are included.
+[tool.hatch.build.targets.wheel.force-include]
+"AGENTS.md" = "alphalab/_assets/AGENTS.md"
+"schemas" = "alphalab/_assets/schemas"
+"docs/architecture_v1.md" = "alphalab/_assets/docs/architecture_v1.md"
+"docs/data_sources.md" = "alphalab/_assets/docs/data_sources.md"
+"docs/gacha_engine.md" = "alphalab/_assets/docs/gacha_engine.md"
+"docs/mcp_setup.md" = "alphalab/_assets/docs/mcp_setup.md"
+"configs/strategies" = "alphalab/_assets/configs/strategies"
+"examples/strategies/README.md" = "alphalab/_assets/examples/strategies/README.md"
+"examples/strategies/01_best_sharpe_4leg_rp/README.md" = "alphalab/_assets/examples/strategies/01_best_sharpe_4leg_rp/README.md"
+"examples/strategies/02_best_cagr_qval/README.md" = "alphalab/_assets/examples/strategies/02_best_cagr_qval/README.md"
+"etl/README.md" = "alphalab/_assets/etl/README.md"
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "etl/scholar/tests"]
+addopts = "-q"

@@ -1,0 +1,73 @@
+[paths]
+# Relative paths resolve from the current working directory; override in configs/research.local.toml
+# or with ALPHALAB_DATA_ROOT / ALPHALAB_RESULTS_DIR environment variables.
+data_root = "data"
+factors_dir = "factors"
+results_dir = "results"
+signals_dir = "signals"
+cache_dir = "cache"
+tmp_dir = "tmp"
+
+[sources]
+# Point these at your local ETL inputs (qlib_bin, Tushare cache, factor library).
+qlib_bin = "data/qlib_bin"
+tushare_cache = "data/tushare_cache"
+stk_limit_dir = "stk_limit"
+daily_basic_dir = "daily_basic"
+stock_basic_file = "stock_basic.parquet"
+quantaalpha_factors = "data/factors/all_factors_library.json"
+
+[disk_guard]
+min_free_gb_d = 30.0
+warn_free_gb_d = 45.0
+min_free_gb_c = 30.0
+
+[data]
+load_start = "2008-01-01"
+load_end = "2026-12-04"
+exclude_boards = ["BJ"]
+
+[splits]
+warmup_start = "2008-01-01"
+warmup_end = "2010-01-01"
+p_start = "2010-01-01"
+p_end = "2016-01-01"
+p_early_start = "2010-01-01"
+p_early_end = "2014-01-01"
+p_late_start = "2014-01-01"
+p_late_end = "2016-01-01"
+m_start = "2016-01-01"
+m_end = "2026-12-05"
+f_start = "2026-12-05"
+
+[universe]
+min_list_days = 120
+amount_window = 20
+# Relative liquidity percentile filter (avoids 2010-2015 absolute 20M CNY bias)
+min_amount_pct_u1 = 0.20
+# Optional fixed floor (0 disables; we report U1_fixed20m as robustness)
+min_amount_cny_fixed = 20000000.0
+u2_top_n = 1000
+exclude_st = false
+
+[portfolio]
+initial_cash = 1000000.0
+top_n = 50
+buffer_out_rank = 75
+lot_size = 100
+exec_mode = "open"
+
+[screening]
+min_abs_nwt = 3.0
+max_fdr_q = 0.05
+min_same_sign_year_ratio = 0.60
+cluster_corr_threshold = 0.70
+batch_size = 8
+default_horizon = 1
+horizons = [1, 5, 20]
+p_min_nwt = 2.0
+
+[compute]
+max_threads = 8
+mem_soft_gb = 6.0
+mem_hard_gb = 18.0

@@ -1,0 +1,24 @@
+[commission]
+# Bilateral commission rate (2.5 bp) with minimum 5 CNY per order
+rate = 0.00025
+min_fee_cny = 5.0
+
+[stamp_duty]
+# Sell-only stamp duty regime table (effective_from inclusive)
+rules = [
+    { effective_from = "2000-01-01", sell_rate = 0.001 },
+    { effective_from = "2023-08-28", sell_rate = 0.0005 },
+]
+
+[transfer_fee]
+# Bilateral transfer fee regime table
+rules = [
+    { effective_from = "2000-01-01", rate = 0.00002 },
+    { effective_from = "2022-04-29", rate = 0.00001 },
+]
+
+[slippage]
+# Per-side slippage in bps
+base_bps = 5.0
+stress_bps = [10.0, 20.0]
+vwap_extra_bps = 5.0

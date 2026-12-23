@@ -1,0 +1,35 @@
+# Data / generated artifacts (never commit raw or derived market data)
+data/
+results/
+signals/
+cache/
+tmp/
+*.parquet
+*.duckdb
+*.db
+*.sqlite
+*.sqlite3
+*.pkl
+*.pickle
+*.h5
+*.npz
+*.f32
+*.rar
+*.zip
+*.7z
+*.tar*
+.env
+configs/research.local.toml
+*.log
+
+# Python / tooling
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
