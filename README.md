@@ -109,6 +109,17 @@ python etl/fetch_free_data.py --preset starter   # 预览命令追加 --dry-run�
 
 > 历史回测涉及参数筛选，存在选择偏差。微盘策略对流动性和资金规模尤其敏感。结果仅供研究参考，不代表实盘业绩或未来收益。
 
+## 致敬与感谢（Acknowledgements）
+
+AlphaLab 在架构设计、算子语义、因子基准与底层计算上受益于众多优秀的开源项目与开放学术资源，在此一并致敬：
+
+- **量化研究与智能体协议**：[Microsoft Qlib](https://github.com/microsoft/qlib)（日频二进制底座与研究范式）、[Microsoft RD-Agent](https://github.com/microsoft/RD-Agent)（自动化研发思路启发）、**QuantaAlpha**（因子库与算子语义对齐参考）、[Model Context Protocol (MCP)](https://modelcontextprotocol.io/)（`alphalab-mcp` 协议规范）。
+- **开放学术与因子基准**：[Open Source Asset Pricing (OSAP)](https://www.openassetpricing.com/)、[Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)、[FRED](https://fred.stlouisfed.org/)、[arXiv](https://arxiv.org/)、[OpenAlex](https://openalex.org/)、[Crossref](https://www.crossref.org/)、[Semantic Scholar](https://www.semanticscholar.org/)、[Hugging Face Daily Papers](https://huggingface.co/papers)、[DBLP](https://dblp.org/)、[Europe PMC](https://europepmc.org/)、[NBER](https://www.nber.org/)。
+- **中文量化数据生态**：[Tushare](https://tushare.pro/)、[AKShare](https://github.com/akfamily/akshare)、[BaoStock](http://baostock.com/)（数据均由用户按各来源许可协议自行获取）。
+- **计算与工程基础设施**：[NumPy](https://numpy.org/)、[pandas](https://pandas.pydata.org/)、[Polars](https://pola.rs/)、[DuckDB](https://duckdb.org/)、[Apache Arrow / PyArrow](https://arrow.apache.org/)、[Numba](https://numba.pydata.org/)、[Bottleneck](https://github.com/pydata/bottleneck)、[SciPy](https://scipy.org/)、[pytest](https://pytest.org/)、[Hatchling](https://hatch.pypa.io/)、[uv](https://github.com/astral-sh/uv)。
+
+*(如有遗漏或表述不妥，欢迎提 Issue 补充修正。)*
+
 ## 数据合规与免责声明
 
 - **本仓库不包含任何原始/衍生数据**（无 parquet / duckdb / csv 数据文件，无本地路径或密钥）；ETL 脚本只提供清洗/建库代码，运行前须自行合法获取上游数据并遵守许可协议，分层说明见 [schemas/README.md](schemas/README.md)。
