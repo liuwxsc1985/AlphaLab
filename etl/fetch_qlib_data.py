@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -97,23 +98,38 @@ def _probe_and_download(url: str, dest: Path, proxy_mode: str, timeout: int) -> 
                 total_int = int(total) if total and total.isdigit() else 0
                 downloaded = 0
                 last_pct = -1
+                last_report_t = time.monotonic()
+                t_start = last_report_t
                 with tmp_path.open("wb") as fh:
                     while True:
-                        chunk = resp.read(1024 * 1024)
+                        chunk = resp.read(512 * 1024)
                         if not chunk:
                             break
                         fh.write(chunk)
                         downloaded += len(chunk)
+                        now = time.monotonic()
+                        elapsed = max(now - t_start, 0.001)
+                        speed_mbs = (downloaded / (1024 * 1024)) / elapsed
                         if total_int > 0:
                             pct = int(downloaded * 100 / total_int)
-                            if pct >= last_pct + 10 or pct == 100:
+                            if pct >= last_pct + 5 or (now - last_report_t) >= 5.0 or pct == 100:
+                                remain_mb = max((total_int - downloaded) / (1024 * 1024), 0.0)
+                                eta_s = int(remain_mb / speed_mbs) if speed_mbs > 0.01 else 0
                                 print(
-                                    f"  ... {downloaded / 1e6:.1f} / {total_int / 1e6:.1f} MB ({pct}%)",
+                                    f"  [Qlib 下载] {downloaded / 1e6:.1f} / {total_int / 1e6:.1f} MB "
+                                    f"({pct}%) | {speed_mbs:.2f} MB/s | 预计剩余 {eta_s}s",
                                     flush=True,
                                 )
                                 last_pct = pct
+                                last_report_t = now
+                        elif (now - last_report_t) >= 5.0:
+                            print(
+                                f"  [Qlib 下载] 已下载 {downloaded / 1e6:.1f} MB | {speed_mbs:.2f} MB/s",
+                                flush=True,
+                            )
+                            last_report_t = now
                 tmp_path.replace(dest)
-                print(f"Downloaded {downloaded / 1e6:.1f} MB -> {dest}", flush=True)
+                print(f"[Qlib 下载完成] {downloaded / 1e6:.1f} MB -> {dest}", flush=True)
                 return
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             last_err = exc
@@ -178,7 +194,9 @@ def safe_extract_qlib_tar(archive_path: Path, target_dir: Path) -> None:
             with src, out_path.open("wb") as dst:
                 shutil.copyfileobj(src, dst)
             extracted += 1
-    print(f"Extracted {extracted:,} files -> {target_dir}", flush=True)
+            if extracted % 5000 == 0:
+                print(f"  [Qlib 解压] 已解压 {extracted:,} 个文件...", flush=True)
+    print(f"[Qlib 解压完成] 共 {extracted:,} 个文件 -> {target_dir}", flush=True)
 
 
 def validate_qlib_dir(target_dir: Path) -> dict[str, int]:

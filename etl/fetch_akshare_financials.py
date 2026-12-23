@@ -289,9 +289,9 @@ def main(argv: list[str] | None = None) -> int:
     cf_frames: list[Any] = []
     failures: list[str] = []
 
-    for rd in dates:
+    for idx, rd in enumerate(dates, 1):
         ed = dt.date(int(rd[:4]), int(rd[4:6]), int(rd[6:]))
-        print(f"[{rd}]", flush=True)
+        print(f"[AKShare 财报 {idx}/{len(dates)}] {rd} ({int(idx * 100 / len(dates))}%)", flush=True)
         ann_map: dict[tuple[str, dt.date], dt.date] = {}
         try:
             yjbb_df = _fetch_one(ak.stock_yjbb_em, rd, args.sleep)
