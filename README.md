@@ -38,20 +38,20 @@ WorkBuddy / Cursor / Windsurf / Gemini CLI 等通用 MCP JSON（`mcpServers`）�
 
 OpenCode、本地 `pip install -e .` 安装、完整 10 个工具表与排错见 [docs/mcp_setup.md](docs/mcp_setup.md)。
 
-## 一键获取 A 股数据（默认只拉 Qlib）
+## 一键获取 A 股数据（默认只拉 Qlib + AKShare 财报）
 
 ```bash
-python etl/fetch_free_data.py           # 默认只拉 Qlib 社区 A 股日频并转 Parquet（免 Key）
+python etl/fetch_free_data.py           # 默认只拉 Qlib 日频 + AKShare 近 5 年季度财报（免 Key）
 python etl/fetch_free_data.py --dry-run # 先预览命令；查看全部可选数据源：--list
 ```
 
-默认**只拉取 Qlib 社区 A 股日频行情**（[chenditc/investment_data](https://github.com/chenditc/investment_data)，免注册免 Key，含 OHLCV + 复权因子），并自动调用 `etl/ashare/etl_qlib.py` 生成 `<ALPHALAB_DATA_ROOT>/market/` 与 `reference/`。**默认不拉 OSAP、Kenneth French、FRED、论文或宏观数据**；需要时再显式加 `--preset starter` / `papers` / `cn`。
+默认**只拉两样**：① **Qlib 社区 A 股日频行情**（[chenditc/investment_data](https://github.com/chenditc/investment_data)，免 Key，自动转 `<ALPHALAB_DATA_ROOT>/market/` 与 `reference/`）；② **AKShare 近 5 年季度三大财报 + 公告日**（[fetch_akshare_financials.py](etl/fetch_akshare_financials.py) → `<ALPHALAB_DATA_ROOT>/financial_ak/`，缺失公告日自动按法定最晚披露日兜底防穿越，需 `pip install akshare`）。**默认不拉 OSAP、Kenneth French、FRED、论文或宏观数据**；需要时再显式加 `--preset starter` / `papers` / `cn`。
 
 | 类型 | 官方入口与获取方式 | AlphaLab 脚本 |
 |---|---|---|
 | 免 Key 免费学术/宏观 | [Kenneth French](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)、[FRED](https://fred.stlouisfed.org/)、[OSAP](https://www.openassetpricing.com/)、[arXiv](https://arxiv.org/)、[HF Daily Papers](https://huggingface.co/papers)、[DBLP SPARQL](https://sparql.dblp.org/)、[Europe PMC](https://europepmc.org/) | [fetch_free_data.py](etl/fetch_free_data.py)（`--preset starter/papers/cn/...`）封装 [fetch_kf_fred.py](etl/scholar/fetch_kf_fred.py)、[fetch_osap.py](etl/scholar/fetch_osap.py)、[fetch_cn_macro.py](etl/scholar/fetch_cn_macro.py)、[fetch_cn_events.py](etl/scholar/fetch_cn_events.py)、[fetch_hf_papers.py](etl/scholar/fetch_hf_papers.py)、[fetch_nber_repec.py](etl/scholar/fetch_nber_repec.py)、[fetch_cross_bio_dblp.py](etl/scholar/fetch_cross_bio_dblp.py) 与 [scholar.py](etl/scholar/scholar.py) |
 | 免费注册 / API Key | [OpenAlex](https://openalex.org/)（`OPENALEX_API_KEY`）、[Semantic Scholar](https://www.semanticscholar.org/product/api)（`S2_API_KEY`）、[Tushare](https://tushare.pro/)、[Kaggle arXiv CC0 快照](https://www.kaggle.com/datasets/Cornell-University/arxiv) | [fetch_top_finance.py](etl/scholar/fetch_top_finance.py)、[fetch_s2_citations.py](etl/scholar/fetch_s2_citations.py)；Tushare 数据按 [etl/README.md](etl/README.md) 接入 |
-| A 股常用入口 | [Qlib](https://github.com/microsoft/qlib)（**默认一键拉取** [chenditc/investment_data](https://github.com/chenditc/investment_data) 日频 `cn_data`）、[Tushare](https://tushare.pro/)（PIT 财报/估值/北向/涨跌停）；可选了解 [AKShare](https://akshare.akfamily.xyz/) / [BaoStock](http://baostock.com/) | [fetch_qlib_data.py](etl/fetch_qlib_data.py) + [etl/ashare/etl_qlib.py](etl/ashare/etl_qlib.py) 与 [schemas/ashare_core.md](schemas/ashare_core.md)，输入准备见 [etl/README.md](etl/README.md) |
+| A 股常用入口 | [Qlib](https://github.com/microsoft/qlib)（**默认拉取** [chenditc/investment_data](https://github.com/chenditc/investment_data) 日频）、[AKShare](https://akshare.akfamily.xyz/)（**默认拉取**近 5 年季度三大表 + 公告日）、[Tushare](https://tushare.pro/)（长周期严格 PIT/估值/北向/涨跌停）；可选 [BaoStock](http://baostock.com/) | [fetch_qlib_data.py](etl/fetch_qlib_data.py)、[fetch_akshare_financials.py](etl/fetch_akshare_financials.py)、[etl/ashare/etl_qlib.py](etl/ashare/etl_qlib.py) 与 [schemas/ashare_core.md](schemas/ashare_core.md) |
 | 商业 / 机构授权 | [CSMAR 国泰安](https://data.csmar.com/)、合规期货日线、中国城市统计年鉴（均需自备合法授权原始数据） | [etl/csmar_financials/clean_pipeline.py](etl/csmar_financials/clean_pipeline.py)、[etl/futures/clean_futures_pipeline.py](etl/futures/clean_futures_pipeline.py)、[etl/city_yearbook/clean_city_pipeline.py](etl/city_yearbook/clean_city_pipeline.py) |
 
 完整的数据源入口、注册/API Key 步骤、各来源限制与合规提醒、「你有哪些数据 → 能用哪些功能/策略」对照见 **[docs/data_sources.md](docs/data_sources.md)**；数据表结构与合规分层见 **[schemas/README.md](schemas/README.md)**。自有/授权数据可复制 `configs/research.local.example.toml` → `configs/research.local.toml`，或设置 `ALPHALAB_DATA_ROOT` / `ALPHALAB_RESULTS_DIR`（详见 [etl/README.md](etl/README.md)）。

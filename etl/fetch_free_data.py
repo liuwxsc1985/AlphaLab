@@ -29,6 +29,7 @@ DEFAULT_HOME_REL = Path("AlphaLab") / "scholar"
 
 DATASET_ORDER: tuple[str, ...] = (
     "qlib",
+    "akshare_financials",
     "osap",
     "kf_fred",
     "cn_macro",
@@ -46,7 +47,13 @@ DATASETS: dict[str, dict[str, str]] = {
         "script": "etl/fetch_qlib_data.py",
         "auth": "免 Key（Qlib 社区 GitHub Release）",
         "outputs": "~/.qlib/qlib_data/cn_data + <data_root>/{market,reference}/",
-        "description": "默认唯一拉取项：A 股日频 OHLCV + 复权因子（chenditc/investment_data），并自动转成 AlphaLab Parquet。",
+        "description": "默认拉取项：A 股日频 OHLCV + 复权因子（chenditc/investment_data），自动转成 AlphaLab Parquet。",
+    },
+    "akshare_financials": {
+        "script": "etl/fetch_akshare_financials.py",
+        "auth": "免 Key（需 pip install akshare）",
+        "outputs": "<data_root>/financial_ak/{yjbb,balancesheet,income,cashflow}.parquet",
+        "description": "默认拉取项：近 5 年 A 股季度三大表 + 业绩报表公告日（自动标注 real/statutory_fallback 防穿越）。",
     },
     "osap": {
         "script": "etl/scholar/fetch_osap.py",
@@ -113,9 +120,11 @@ DATASETS: dict[str, dict[str, str]] = {
 # Preset membership is defined in task-friendly order; execution order is
 # dependency-sorted by ``_order_datasets`` (OSAP before KF/FRED cross-check,
 # arXiv sync before Semantic Scholar enrichment).
-PRESET_ORDER: tuple[str, ...] = ("qlib", "starter", "macro", "factors", "papers", "cn", "all_free")
+PRESET_ORDER: tuple[str, ...] = ("default", "qlib", "akshare_financials", "starter", "macro", "factors", "papers", "cn", "all_free")
 PRESETS: dict[str, list[str]] = {
+    "default": ["qlib", "akshare_financials"],
     "qlib": ["qlib"],
+    "akshare_financials": ["akshare_financials"],
     "starter": ["kf_fred", "osap", "cn_macro", "hf_papers"],
     "macro": ["kf_fred", "cn_macro"],
     "factors": ["osap", "kf_fred"],
@@ -123,6 +132,7 @@ PRESETS: dict[str, list[str]] = {
     "cn": ["cn_macro", "cn_events"],
     "all_free": [
         "qlib",
+        "akshare_financials",
         "osap",
         "kf_fred",
         "cn_macro",
@@ -136,13 +146,15 @@ PRESETS: dict[str, list[str]] = {
     ],
 }
 PRESET_HELP: dict[str, str] = {
-    "qlib": "默认：只拉 Qlib A 股日频行情（免 Key，其他数据源一律不拉）",
+    "default": "默认：只拉 Qlib A 股日频 + AKShare 近 5 年季度财报（免 Key，其他数据源一律不拉）",
+    "qlib": "只拉 Qlib 社区 A 股日频行情（免 Key）",
+    "akshare_financials": "只拉 AKShare 近 5 年季度三大表 + 公告日（免 Key，需 akshare）",
     "starter": "可选学术/宏观入门：osap + kf_fred + cn_macro + hf_papers（全部免 Key）",
     "macro": "宏观研究：kf_fred + cn_macro",
     "factors": "因子/异象研究：osap + kf_fred",
     "papers": "文献研究：arxiv_recent + hf_papers + nber_repec + cross_bio_dblp",
     "cn": "中国市场研究：cn_macro + cn_events",
-    "all_free": "全部 11 个免 Key/尽力而为来源（含 qlib、top_finance 与 s2_citations）",
+    "all_free": "全部 12 个免 Key/尽力而为来源（含 qlib、akshare_financials、top_finance 与 s2_citations）",
 }
 
 
@@ -290,8 +302,13 @@ def _build_plan(key: str, home: Path, selected: set[str]) -> dict[str, Any]:
     if key == "qlib":
         commands = [[py, str(script)]]
         notes.append(
-            "默认仅拉取 Qlib 社区 A 股日频行情（chenditc/investment_data）并转成 AlphaLab Parquet；"
-            "不拉其他学术/宏观数据。"
+            "默认拉取项：Qlib 社区 A 股日频行情（chenditc/investment_data）并转成 AlphaLab Parquet。"
+        )
+    elif key == "akshare_financials":
+        commands = [[py, str(script)]]
+        notes.append(
+            "默认拉取项：AKShare 按季拉近 5 年 A 股三大表 + 业绩报表公告日（输出 <data_root>/financial_ak/，"
+            "自动标注 real/statutory_fallback 防止未来函数；需 pip install akshare）。"
         )
     elif key == "osap":
         commands = [[py, str(script), "--home", str(home)]]
@@ -553,7 +570,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.preset is not None:
         keys = _order_datasets(PRESETS[args.preset])
     else:
-        keys = ["qlib"]
+        keys = _order_datasets(PRESETS["default"])
 
     home = Path(args.home).expanduser() if args.home else _default_home()
     selected = set(keys)

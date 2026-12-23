@@ -151,25 +151,32 @@ def test_cn_events_and_s2_plan_details(tmp_path: Path) -> None:
     assert "OPENALEX_API_KEY" in top.stdout and "fetch_top_finance.py" in _iter_displayed_commands(top.stdout)[0]
 
 
-def test_default_pulls_only_qlib(tmp_path: Path) -> None:
+def test_default_pulls_only_qlib_and_akshare_financials(tmp_path: Path) -> None:
     proc = _run_fetcher("--dry-run", "--home", str(tmp_path / "scholar"))
     assert proc.returncode == 0, proc.stderr
     cmds = _iter_displayed_commands(proc.stdout)
-    assert len(cmds) == 1, proc.stdout
+    assert len(cmds) == 2, proc.stdout
     assert "fetch_qlib_data.py" in cmds[0]
-    assert "datasets: qlib" in proc.stdout
+    assert "fetch_akshare_financials.py" in cmds[1]
+    assert "datasets: qlib, akshare_financials" in proc.stdout
 
     qlib_preset = _run_fetcher("--preset", "qlib", "--dry-run")
     assert qlib_preset.returncode == 0, qlib_preset.stderr
     assert len(_iter_displayed_commands(qlib_preset.stdout)) == 1
     assert "fetch_qlib_data.py" in _iter_displayed_commands(qlib_preset.stdout)[0]
 
-    # Standalone Qlib downloader offline self-test & dry-run
-    st = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "etl" / "fetch_qlib_data.py"), "--self-test"],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
-    )
-    assert st.returncode == 0 and "self-test OK" in st.stdout, st.stderr
+    ak_preset = _run_fetcher("--preset", "akshare_financials", "--dry-run")
+    assert ak_preset.returncode == 0, ak_preset.stderr
+    assert len(_iter_displayed_commands(ak_preset.stdout)) == 1
+    assert "fetch_akshare_financials.py" in _iter_displayed_commands(ak_preset.stdout)[0]
+
+    # Standalone offline self-tests & dry-runs
+    for script in ("fetch_qlib_data.py", "fetch_akshare_financials.py"):
+        st = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "etl" / script), "--self-test"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+        assert st.returncode == 0 and "self-test OK" in st.stdout, f"{script}: {st.stderr}"
 
     dr = subprocess.run(
         [sys.executable, str(REPO_ROOT / "etl" / "fetch_qlib_data.py"), "--dry-run", "--target-dir", str(tmp_path / "cn_data"), "--data-root", str(tmp_path / "data")],
@@ -177,14 +184,21 @@ def test_default_pulls_only_qlib(tmp_path: Path) -> None:
     )
     assert dr.returncode == 0 and "etl_qlib.py" in dr.stdout, dr.stderr
 
+    ak_dr = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "etl" / "fetch_akshare_financials.py"), "--dry-run", "--start-year", "2023", "--end-year", "2024", "--data-root", str(tmp_path / "data")],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+    )
+    assert ak_dr.returncode == 0 and "financial_ak" in ak_dr.stdout, ak_dr.stderr
+
 
 def test_readme_and_guide_content() -> None:
     readme = README.read_text(encoding="utf-8")
     assert "合成数据快速上手" not in readme
-    assert "## 一键获取 A 股数据（默认只拉 Qlib）" in readme
+    assert "## 一键获取 A 股数据（默认只拉 Qlib + AKShare 财报）" in readme
     assert "docs/data_sources.md" in readme
     assert "etl/fetch_free_data.py" in readme
     assert "fetch_qlib_data.py" in readme
+    assert "fetch_akshare_financials.py" in readme
     # Duplicate dedicated mcp_server.py row was removed from the repo structure table.
     assert "| `src/alphalab/mcp_server.py` |" not in readme
     # No-Claude top notice must stay intact.

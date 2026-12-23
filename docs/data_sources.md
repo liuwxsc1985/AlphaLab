@@ -7,28 +7,33 @@ AlphaLab 仓库与 wheel **不包含任何数据文件**，只提供获取/清�
 - 免费的学术/宏观抓取默认写到 `$ALPHALAB_SCHOLAR_HOME`（缺省 `~/AlphaLab/scholar`）下的 `raw/` 与 `parquet/`。设置好该环境变量后，MCP 的 `query_data` 与 `search_scholar` 就能读取这些本地 parquet。
 - 所有来源都请**先读其官方条款**：只抓取许可允许的公开数据，遵守限速/robots，不批量再分发摘要或商业/授权数据。
 
-## 1. 三分钟一键拉免费数据（免注册/免 Key，默认只拉 Qlib）
+## 1. 三分钟一键拉免费数据（免注册/免 Key，默认只拉 Qlib + AKShare 财报）
 
-**直接运行 `python etl/fetch_free_data.py`（不带参数）默认只拉 Qlib 社区 A 股日频行情（`chenditc/investment_data`），不拉 OSAP、Kenneth French、FRED、论文或宏观数据**，并自动调用 `etl/ashare/etl_qlib.py` 生成 `<ALPHALAB_DATA_ROOT>/market/` 与 `reference/`。
+**直接运行 `python etl/fetch_free_data.py`（不带参数）默认只拉两样**：
+1. **Qlib 社区 A 股日频行情**（`chenditc/investment_data`）→ 自动调用 `etl/ashare/etl_qlib.py` 生成 `<ALPHALAB_DATA_ROOT>/market/` 与 `reference/`；
+2. **AKShare 近 5 年季度三大财报 + 公告日**（`etl/fetch_akshare_financials.py`）→ `<ALPHALAB_DATA_ROOT>/financial_ak/`（优先用 `stock_yjbb_em` 公告日、缺失时用法定最晚披露日兜底并标 `ann_date_source` 防穿越；需 `pip install akshare` 或 `pip install -e ".[etl]"`）。
+
+**默认不拉 OSAP、Kenneth French、FRED、论文或宏观数据**。
 
 ### Windows（PowerShell）
 
 ```powershell
-python etl\fetch_free_data.py --dry-run   # 预览默认 Qlib 计划；去掉 --dry-run 即下载并转 Parquet
+python etl\fetch_free_data.py --dry-run   # 预览默认 Qlib + AKShare 财报计划；去掉 --dry-run 即执行
 python etl\fetch_free_data.py --list      # 查看全部可选数据源与预设
 ```
 
 ### macOS / Linux / WSL
 
 ```bash
-python etl/fetch_free_data.py --dry-run   # 预览默认 Qlib 计划；去掉 --dry-run 即下载并转 Parquet
+python etl/fetch_free_data.py --dry-run   # 预览默认 Qlib + AKShare 财报计划；去掉 --dry-run 即执行
 python etl/fetch_free_data.py --list      # 查看全部可选数据源与预设
 ```
 
-只下载/解压 Qlib 不跑 Parquet 转换、或指定本地目录：
+单独运行某一项：
 
 ```bash
 python etl/fetch_qlib_data.py --skip-etl --target-dir ~/.qlib/qlib_data/cn_data
+python etl/fetch_akshare_financials.py --start-year 2021
 ```
 
 如需其他免费学术/宏观数据，再显式传 `--preset starter` / `macro` / `factors` / `papers` / `cn` / `all_free`：
@@ -42,7 +47,7 @@ python etl/fetch_free_data.py --preset starter
 | 选项 | 作用 |
 |---|---|
 | `--list` | 打印数据源总表（key、所属预设、是否免 Key、对应脚本、近似输出表、说明） |
-| `--preset {qlib,starter,macro,factors,papers,cn,all_free}` | 不传参数默认 `qlib`（只拉 Qlib）；也可显式选其他预设或用 `--only key1,key2` |
+| `--preset {default,qlib,akshare_financials,starter,macro,factors,papers,cn,all_free}` | 不传参数默认 `default`（只拉 Qlib + AKShare 财报）；也可显式选其他预设或用 `--only key1,key2` |
 | `--home <DIR>` | 指定 Scholar 根目录（默认 `$ALPHALAB_SCHOLAR_HOME` 或 `~/AlphaLab/scholar`） |
 | `--dry-run` | 只打印将执行的真实命令，**不联网、不写文件** |
 | `--continue-on-error` | 某个来源失败/限流时继续抓其余来源；结尾打印汇总表，只要有失败就非零退出 |

@@ -11,11 +11,13 @@ AlphaLab 是面向 A 股日频研究的轻量量化框架：**防未来函数（
 - 设置 `ALPHALAB_DATA_ROOT` / `ALPHALAB_SCHOLAR_HOME` 后可用：`query_data`（严格只读 DuckDB SQL，仅限允许根目录内的文件）、`search_scholar`（本地 Scholar parquet 检索）。
 - 若 harness 暂不支持 MCP：直接读仓库文档与 `etl/README.md`，使用 `pip install -e .` 后的 `alphalab` CLI（或临时 `PYTHONPATH=src python -m alphalab.cli`）。
 
-## 2. 自动获取数据（默认只拉 Qlib A 股日频；其他一律按需）
+## 2. 自动获取数据（默认只拉 Qlib 日频 + AKShare 免费财报；其他一律按需）
 
-- **默认唯一动作（免 Key 免注册）**：`python etl/fetch_free_data.py`（等价于 `python etl/fetch_qlib_data.py`；先预览可加 `--dry-run`）。它只从 Qlib 社区 Release（`chenditc/investment_data`）拉取 A 股日频 `cn_data`（OHLCV + 复权因子）并自动跑 `etl/ashare/etl_qlib.py` 生成 `<ALPHALAB_DATA_ROOT>/market/` 与 `reference/`。**默认不拉 OSAP、Kenneth French、FRED、论文或宏观数据**，除非用户明确要求。
-- 若需其他免费学术/宏观数据，再按用户要求显式运行：`python etl/fetch_free_data.py --list`、`--preset starter`（学术/宏观）、`--preset papers`、`--preset cn`（完整清单见 [docs/data_sources.md](docs/data_sources.md)）。
-- **边界说明**：Qlib 免费日频足够直接跑量价因子校验、Gacha 挖掘与基础回测；只有需要 **PIT 财报、精确 ST/涨跌停、资金流、两融**（如完整复现 `plan1b_r22`）时，才提示用户按 [etl/README.md](etl/README.md) 自备合规 Tushare / CSMAR 数据。
+- **默认动作（免 Key 免注册）**：`python etl/fetch_free_data.py`（先预览加 `--dry-run`）。它**只拉两样**：
+  1. **Qlib 社区 A 股日频行情**（`etl/fetch_qlib_data.py` → `<ALPHALAB_DATA_ROOT>/market/` 与 `reference/`）；
+  2. **AKShare 近 5 年季度三大财报 + 公告日**（`etl/fetch_akshare_financials.py` → `<ALPHALAB_DATA_ROOT>/financial_ak/`，优先用 `stock_yjbb_em` 公告日、缺失时用法定最晚披露日兜底并标 `ann_date_source` 防穿越；需 `pip install -e ".[etl]"`）。
+- **默认不拉 OSAP、Kenneth French、FRED、论文或宏观数据**，除非用户明确要求再运行 `--list` / `--preset starter` / `--preset papers` / `--preset cn`（完整清单见 [docs/data_sources.md](docs/data_sources.md)）。
+- **边界说明**：Qlib 日频 + AKShare 免费财报已足够小白零成本跑量价/近期财报因子校验、Gacha 挖掘与基础回测；做 10 年+ 长周期严肃回测（精确 ST/涨跌停、资金流、两融、历史更正多版本 PIT）时，再提示用户按 [etl/README.md](etl/README.md) 自备合规 Tushare / CSMAR 数据。
 
 ## 3. 读文档与口径
 
@@ -48,4 +50,4 @@ AlphaLab 是面向 A 股日频研究的轻量量化框架：**防未来函数（
 
 ## 7. 一句话启动流程
 
-用户说“让 WorkBuddy / Codex 读这个库并一键开始挖掘回测”时：按 **1 检查状态 → 2 缺行情则默认只拉 Qlib（`python etl/fetch_free_data.py`），不拉其他东西 → 4 校验/挖掘 → 5 回测与诚实报告** 顺序执行；不越过第 6 节任何硬性规则。
+用户说“让 WorkBuddy / Codex 读这个库并一键开始挖掘回测”时：按 **1 检查状态 → 2 缺数据则默认只拉 Qlib + AKShare 免费财报（`python etl/fetch_free_data.py`），不拉其他东西 → 4 校验/挖掘 → 5 回测与诚实报告** 顺序执行；不越过第 6 节任何硬性规则。
