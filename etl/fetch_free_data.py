@@ -28,6 +28,7 @@ SCHOLAR_DIR = REPO_ROOT / "etl" / "scholar"
 DEFAULT_HOME_REL = Path("AlphaLab") / "scholar"
 
 DATASET_ORDER: tuple[str, ...] = (
+    "qlib",
     "osap",
     "kf_fred",
     "cn_macro",
@@ -41,6 +42,12 @@ DATASET_ORDER: tuple[str, ...] = (
 )
 
 DATASETS: dict[str, dict[str, str]] = {
+    "qlib": {
+        "script": "etl/fetch_qlib_data.py",
+        "auth": "免 Key（Qlib 社区 GitHub Release）",
+        "outputs": "~/.qlib/qlib_data/cn_data + <data_root>/{market,reference}/",
+        "description": "默认唯一拉取项：A 股日频 OHLCV + 复权因子（chenditc/investment_data），并自动转成 AlphaLab Parquet。",
+    },
     "osap": {
         "script": "etl/scholar/fetch_osap.py",
         "auth": "免 Key（公开学术数据）",
@@ -106,14 +113,16 @@ DATASETS: dict[str, dict[str, str]] = {
 # Preset membership is defined in task-friendly order; execution order is
 # dependency-sorted by ``_order_datasets`` (OSAP before KF/FRED cross-check,
 # arXiv sync before Semantic Scholar enrichment).
-PRESET_ORDER: tuple[str, ...] = ("starter", "macro", "factors", "papers", "cn", "all_free")
+PRESET_ORDER: tuple[str, ...] = ("qlib", "starter", "macro", "factors", "papers", "cn", "all_free")
 PRESETS: dict[str, list[str]] = {
+    "qlib": ["qlib"],
     "starter": ["kf_fred", "osap", "cn_macro", "hf_papers"],
     "macro": ["kf_fred", "cn_macro"],
     "factors": ["osap", "kf_fred"],
     "papers": ["arxiv_recent", "hf_papers", "nber_repec", "cross_bio_dblp"],
     "cn": ["cn_macro", "cn_events"],
     "all_free": [
+        "qlib",
         "osap",
         "kf_fred",
         "cn_macro",
@@ -127,12 +136,13 @@ PRESETS: dict[str, list[str]] = {
     ],
 }
 PRESET_HELP: dict[str, str] = {
-    "starter": "快速入门：osap + kf_fred + cn_macro + hf_papers（全部免 Key）",
+    "qlib": "默认：只拉 Qlib A 股日频行情（免 Key，其他数据源一律不拉）",
+    "starter": "可选学术/宏观入门：osap + kf_fred + cn_macro + hf_papers（全部免 Key）",
     "macro": "宏观研究：kf_fred + cn_macro",
     "factors": "因子/异象研究：osap + kf_fred",
     "papers": "文献研究：arxiv_recent + hf_papers + nber_repec + cross_bio_dblp",
     "cn": "中国市场研究：cn_macro + cn_events",
-    "all_free": "全部 10 个免 Key/尽力而为来源（含 top_finance 与 s2_citations，可选 Key 更快更全）",
+    "all_free": "全部 11 个免 Key/尽力而为来源（含 qlib、top_finance 与 s2_citations）",
 }
 
 
@@ -277,7 +287,13 @@ def _build_plan(key: str, home: Path, selected: set[str]) -> dict[str, Any]:
     py = sys.executable
     notes: list[str] = []
 
-    if key == "osap":
+    if key == "qlib":
+        commands = [[py, str(script)]]
+        notes.append(
+            "默认仅拉取 Qlib 社区 A 股日频行情（chenditc/investment_data）并转成 AlphaLab Parquet；"
+            "不拉其他学术/宏观数据。"
+        )
+    elif key == "osap":
         commands = [[py, str(script), "--home", str(home)]]
     elif key == "kf_fred":
         cmd = [py, str(script)]
@@ -537,7 +553,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.preset is not None:
         keys = _order_datasets(PRESETS[args.preset])
     else:
-        parser.error("请指定 --preset {starter,macro,factors,papers,cn,all_free}、--only key1,key2，或使用 --list 查看全部数据源")
+        keys = ["qlib"]
 
     home = Path(args.home).expanduser() if args.home else _default_home()
     selected = set(keys)

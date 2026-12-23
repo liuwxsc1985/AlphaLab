@@ -11,12 +11,11 @@ AlphaLab 是面向 A 股日频研究的轻量量化框架：**防未来函数（
 - 设置 `ALPHALAB_DATA_ROOT` / `ALPHALAB_SCHOLAR_HOME` 后可用：`query_data`（严格只读 DuckDB SQL，仅限允许根目录内的文件）、`search_scholar`（本地 Scholar parquet 检索）。
 - 若 harness 暂不支持 MCP：直接读仓库文档与 `etl/README.md`，使用 `pip install -e .` 后的 `alphalab` CLI（或临时 `PYTHONPATH=src python -m alphalab.cli`）。
 
-## 2. 自动获取数据（先免费 starter；缺 A 股授权数据再问用户）
+## 2. 自动获取数据（默认只拉 Qlib A 股日频；其他一律按需）
 
-- 查看数据源与预设：`python etl/fetch_free_data.py --list`；先预览命令：`python etl/fetch_free_data.py --preset starter --dry-run`。
-- **数据为空时自动执行**：`python etl/fetch_free_data.py --preset starter`（拉取 OSAP、Kenneth French + FRED、中国宏观、HF Daily Papers，全部免注册免 Key，写入 `ALPHALAB_SCHOLAR_HOME` 或 `~/AlphaLab/scholar/parquet/`）。更多预设（`papers` / `cn` / `macro` / `factors` / `all_free`）与免费注册 API Key（OpenAlex、Semantic Scholar、Tushare、Kaggle）见 [docs/data_sources.md](docs/data_sources.md)。
-- 检查 `ALPHALAB_DATA_ROOT` 下是否已有 `market/`、`extra/`、`financial/`、`pit_daily/`、`reference/`。若要做完整 A 股回测而数据为空：**明确告诉用户需要合法授权的 Tushare/Qlib 与 CSMAR 数据**，请其按 [etl/README.md](etl/README.md) 配置 `configs/research.local.toml`（模板 `configs/research.local.example.toml`）或设置 `ALPHALAB_DATA_ROOT` / `ALPHALAB_RESULTS_DIR`；未获数据前不要伪造或跳过许可。
-- 免费学术/宏观数据只支撑文献、宏观与因子研究，不能替代 A 股行情 + PIT 财务的全量回测。
+- **默认唯一动作（免 Key 免注册）**：`python etl/fetch_free_data.py`（等价于 `python etl/fetch_qlib_data.py`；先预览可加 `--dry-run`）。它只从 Qlib 社区 Release（`chenditc/investment_data`）拉取 A 股日频 `cn_data`（OHLCV + 复权因子）并自动跑 `etl/ashare/etl_qlib.py` 生成 `<ALPHALAB_DATA_ROOT>/market/` 与 `reference/`。**默认不拉 OSAP、Kenneth French、FRED、论文或宏观数据**，除非用户明确要求。
+- 若需其他免费学术/宏观数据，再按用户要求显式运行：`python etl/fetch_free_data.py --list`、`--preset starter`（学术/宏观）、`--preset papers`、`--preset cn`（完整清单见 [docs/data_sources.md](docs/data_sources.md)）。
+- **边界说明**：Qlib 免费日频足够直接跑量价因子校验、Gacha 挖掘与基础回测；只有需要 **PIT 财报、精确 ST/涨跌停、资金流、两融**（如完整复现 `plan1b_r22`）时，才提示用户按 [etl/README.md](etl/README.md) 自备合规 Tushare / CSMAR 数据。
 
 ## 3. 读文档与口径
 
@@ -49,4 +48,4 @@ AlphaLab 是面向 A 股日频研究的轻量量化框架：**防未来函数（
 
 ## 7. 一句话启动流程
 
-用户说“让 WorkBuddy / Codex 读这个库并一键开始挖掘回测”时：按 **1 检查状态 → 2 空数据则 `--preset starter`（缺 A 股授权数据则停下问用户）→ 4 校验/挖掘 → 5 回测与诚实报告** 顺序执行；不越过第 6 节任何硬性规则。
+用户说“让 WorkBuddy / Codex 读这个库并一键开始挖掘回测”时：按 **1 检查状态 → 2 缺行情则默认只拉 Qlib（`python etl/fetch_free_data.py`），不拉其他东西 → 4 校验/挖掘 → 5 回测与诚实报告** 顺序执行；不越过第 6 节任何硬性规则。

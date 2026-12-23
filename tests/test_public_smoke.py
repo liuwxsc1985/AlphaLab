@@ -100,7 +100,7 @@ def test_agents_md_entrypoint_is_bundled_linked_and_actionable():
     headings = [
         "## 一句话让 WorkBuddy / Codex 一键开干",
         "## 一键接入 MCP（Harness）",
-        "## 一键获取常见免费数据源",
+        "## 一键获取 A 股数据（默认只拉 Qlib）",
         "## 仓库结构",
         "## 数据合规与免责声明",
     ]

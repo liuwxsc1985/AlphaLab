@@ -151,19 +151,40 @@ def test_cn_events_and_s2_plan_details(tmp_path: Path) -> None:
     assert "OPENALEX_API_KEY" in top.stdout and "fetch_top_finance.py" in _iter_displayed_commands(top.stdout)[0]
 
 
-def test_missing_selection_is_a_usage_error() -> None:
-    proc = _run_fetcher()
-    assert proc.returncode != 0
-    assert "--preset" in proc.stderr or "--list" in proc.stderr
+def test_default_pulls_only_qlib(tmp_path: Path) -> None:
+    proc = _run_fetcher("--dry-run", "--home", str(tmp_path / "scholar"))
+    assert proc.returncode == 0, proc.stderr
+    cmds = _iter_displayed_commands(proc.stdout)
+    assert len(cmds) == 1, proc.stdout
+    assert "fetch_qlib_data.py" in cmds[0]
+    assert "datasets: qlib" in proc.stdout
+
+    qlib_preset = _run_fetcher("--preset", "qlib", "--dry-run")
+    assert qlib_preset.returncode == 0, qlib_preset.stderr
+    assert len(_iter_displayed_commands(qlib_preset.stdout)) == 1
+    assert "fetch_qlib_data.py" in _iter_displayed_commands(qlib_preset.stdout)[0]
+
+    # Standalone Qlib downloader offline self-test & dry-run
+    st = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "etl" / "fetch_qlib_data.py"), "--self-test"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+    )
+    assert st.returncode == 0 and "self-test OK" in st.stdout, st.stderr
+
+    dr = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "etl" / "fetch_qlib_data.py"), "--dry-run", "--target-dir", str(tmp_path / "cn_data"), "--data-root", str(tmp_path / "data")],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+    )
+    assert dr.returncode == 0 and "etl_qlib.py" in dr.stdout, dr.stderr
 
 
 def test_readme_and_guide_content() -> None:
     readme = README.read_text(encoding="utf-8")
     assert "合成数据快速上手" not in readme
-    assert "## 一键获取常见免费数据源" in readme
+    assert "## 一键获取 A 股数据（默认只拉 Qlib）" in readme
     assert "docs/data_sources.md" in readme
     assert "etl/fetch_free_data.py" in readme
-    assert "--preset starter" in readme
+    assert "fetch_qlib_data.py" in readme
     # Duplicate dedicated mcp_server.py row was removed from the repo structure table.
     assert "| `src/alphalab/mcp_server.py` |" not in readme
     # No-Claude top notice must stay intact.

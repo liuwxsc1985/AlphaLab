@@ -13,6 +13,7 @@ And writes a health report to <results_dir>/reports/etl_health_report.md.
 from __future__ import annotations
 
 import datetime as dt
+import os
 import time
 from pathlib import Path
 
@@ -97,7 +98,8 @@ def build_reference_and_market(cfg: dict) -> None:
     t0 = time.perf_counter()
     disk_stats = check_disk_guard(cfg, require_write_gb=2.0)
 
-    qlib_root = Path(cfg["sources"]["qlib_bin"])
+    qlib_env = os.environ.get("ALPHALAB_QLIB_BIN") or os.environ.get("ALPHALAB_QLIB_DIR")
+    qlib_root = Path(qlib_env).expanduser() if qlib_env and qlib_env.strip() else Path(cfg["sources"]["qlib_bin"])
     data_root = Path(cfg["paths"]["data_root"])
     market_dir = data_root / "market"
     ref_dir = data_root / "reference"
